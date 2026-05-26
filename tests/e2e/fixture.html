@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Onylogy fixture</title>
+    <style>
+      :root {
+        --primary: #7c5cff;
+        --accent: #12b886;
+      }
+      body {
+        margin: 0;
+        background: #ffffff;
+        color: #111827;
+        font-family: system-ui, sans-serif;
+      }
+      header {
+        background: var(--primary);
+        color: white;
+        padding: 24px;
+        font-size: 24px;
+      }
+      main {
+        padding: 24px;
+        max-width: 720px;
+      }
+      .card {
+        background: #f3f4f6;
+        border: 1px solid #d1d5db;
+        padding: 20px;
+        border-radius: 12px;
+        margin-bottom: 16px;
+      }
+      .btn {
+        background: var(--accent);
+        color: white;
+        border: none;
+        padding: 10px 18px;
+        border-radius: 8px;
+        cursor: pointer;
+      }
+      .quote {
+        color: #6b7280;
+        border-left: 3px solid #fbbf24;
+        padding-left: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>Onylogy E2E Fixture</header>
+    <main>
+      <div class="card" id="card-a">
+        <h2>Card A</h2>
+        <p>Background <code>#f3f4f6</code>, text <code>#111827</code>.</p>
+        <button class="btn" id="cta">Accent button</button>
+      </div>
+      <p class="quote" id="quote">A quote in muted text.</p>
+    </main>
+  </body>
+</html>
