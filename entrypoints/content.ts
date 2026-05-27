@@ -17,7 +17,13 @@ import type {
 import { INSPECT_PORT } from '../src/shared/messaging';
 
 export default defineContentScript({
+  // Programmatic-only: not declared under content_scripts in the manifest.
+  // The popup (via ensureContentScript) and the background command handler
+  // both inject this on-demand using chrome.scripting.executeScript with the
+  // activeTab grant. This avoids the "broad host permissions" delay during
+  // Chrome Web Store review, while keeping the same end-user experience.
   matches: ['<all_urls>'],
+  registration: 'runtime',
   runAt: 'document_idle',
   cssInjectionMode: 'manual',
   main() {
