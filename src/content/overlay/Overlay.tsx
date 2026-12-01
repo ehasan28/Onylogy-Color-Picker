@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ElementColors } from '../../shared/types';
+import { copyText } from '../../shared/clipboard';
 
 interface OverlayProps {
   data: ElementColors | null;
@@ -18,6 +19,8 @@ export function Overlay({ data }: OverlayProps) {
     if (!data) return [];
     const out: Row[] = [];
     if (data.background) out.push({ label: 'Background', hex: data.background });
+    if (data.backgroundEffective && data.backgroundEffective !== data.background)
+      out.push({ label: 'Background (effective)', hex: data.backgroundEffective });
     if (data.text) out.push({ label: 'Text', hex: data.text });
     const borders = uniqueBorders(data);
     if (borders.length === 1) out.push({ label: 'Border', hex: borders[0] });
@@ -44,10 +47,7 @@ export function Overlay({ data }: OverlayProps) {
   }, [data, rows.length]);
 
   const copy = (text: string, label: string) => {
-    navigator.clipboard?.writeText(text).then(
-      () => showToast(`${label} → ${text}`),
-      () => showToast('Copy failed'),
-    );
+    copyText(text).then((ok) => showToast(ok ? `${label} → ${text}` : 'Copy failed'));
   };
 
   const showToast = (msg: string) => {
@@ -125,6 +125,17 @@ export function Overlay({ data }: OverlayProps) {
               >
                 copy
               </button>
+            </div>
+          </>
+        )}
+        {Object.keys(data.cssVariables ?? {}).length > 0 && (
+          <>
+            <div className="onylogy-divider" />
+            <div className="onylogy-row" style={{ alignItems: 'flex-start' }}>
+              <span className="onylogy-label">CSS vars</span>
+              <span className="onylogy-value" style={{ fontSize: 9, textAlign: 'left', whiteSpace: 'normal' }}>
+                {Object.entries(data.cssVariables).slice(0, 4).map(([k, v]) => `${k}: ${v}`).join('; ')}
+              </span>
             </div>
           </>
         )}

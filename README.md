@@ -114,6 +114,8 @@ The sampler uses `chrome.tabs.captureVisibleTab` for pixel-accurate sampling, ru
 
 Open the **Palette** tab and click **Extract palette**. The extension walks the visible DOM, samples computed background and text colors, weighs each by rendered area, and clusters perceptually similar colors in **OKLCH ΔE space** — the same color science used by modern design systems like [Tailwind CSS v4](https://tailwindcss.com/docs/colors).
 
+**Screenshot-only fallback:** on image-only pages, PDFs, local files, or any rendered page where a content script can't be injected, palette extraction automatically falls back to **`chrome.tabs.captureVisibleTab` + raw-pixel clustering** — no DOM needed.
+
 You get back 6–12 colors per page, each labelled with a **semantic role hint**:
 
 - **Likely primary** — highest-area non-neutral color appearing on interactive elements (`button`, `a`, `[role="button"]`)
@@ -235,7 +237,7 @@ A best-effort export targeting the `kadence_global_palette` shape used by the [K
 | Firefox | — | ❌ | — |
 | Safari | — | ❌ | — |
 
-Firefox and Safari don't ship the EyeDropper API. A future release will add a canvas-based fallback.
+Firefox and Safari don't ship the EyeDropper API. The popup uses an **in-page canvas sampler + `chrome.tabs.captureVisibleTab`** (not the native EyeDropper API), so a Firefox build (`npm run build:firefox`) is *possible*; it is not yet officially supported. A `build:firefox` script exists but Firefox runtime is untested.
 
 ---
 
@@ -322,7 +324,7 @@ Built lean and modern:
 - [**lucide-react**](https://lucide.dev) for icons
 - [**Vitest**](https://vitest.dev) for unit tests, [**Playwright**](https://playwright.dev) for e2e
 
-Bundle size: under 560 kB total. Loads instantly.
+Bundle size: ~570 kB total. Loads instantly.
 
 ---
 
@@ -399,7 +401,14 @@ Pixel-perfect. The sampler captures the actual rendered viewport via `chrome.tab
 
 ### Does it work on local files?
 
-Yes, `file://` URLs work. Open `chrome://extensions`, click **Details** on Onylogy Color Picker, and enable **Allow access to file URLs**.
+Yes, `file://` URLs work. Open `chrome://extensions`, click **Details** on Onylogy Color Picker, and enable **Allow access to file URLs**. The extension detects whether file access is enabled and shows a guided notice + link if not. (No API can auto-enable it.)
+
+### Does it work on images or non-webpages?
+
+- **Image-only pages** (`http(s)://…/x.png`, `file:///…/x.png`, direct image URLs): **pixel picking + screenshot palette** work; DOM font/accessibility inspection does not (no text/DOM).
+- **Screenshot-only mode:** any rendered tab Chromium can `captureVisibleTab` — including images, PDFs, and local files — can have **palette extracted from raw pixels** and **pixels picked**, even when a content script can't be injected.
+- **Hard limits (browser-enforced):** `chrome://`, `edge://`, `about:`, `chrome-extension://`, the Chrome Web Store, `view-source:`, and **non-rendered file types** (downloads, archives, executables) cannot be sampled. `data:`/`blob:` top-level pages can't get an injected content script, but screenshot capture may still work.
+- **Local `file://`** still requires the **“Allow access to file URLs”** toggle for both injection and `captureVisibleTab`.
 
 ### How is OKLCH conversion done?
 

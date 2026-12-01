@@ -9,13 +9,11 @@ const MAX_RECENT = 50;
 
 export interface Prefs {
   defaultFormat: 'hex' | 'rgb' | 'hsl' | 'oklch';
-  theme: 'dark';
   sampleSize: SampleSize;
 }
 
 export const DEFAULT_PREFS: Prefs = {
   defaultFormat: 'hex',
-  theme: 'dark',
   sampleSize: 1,
 };
 

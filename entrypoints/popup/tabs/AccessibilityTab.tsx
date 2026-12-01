@@ -29,9 +29,11 @@ export function AccessibilityTab({ result, onJumpToPalette }: Props) {
     );
   }
 
-  const fail = result.a11y.filter((p) => !p.aaNormal && !p.aaLarge);
-  const aaOnly = result.a11y.filter((p) => p.aaNormal && !p.aaaNormal);
-  const aaa = result.a11y.filter((p) => p.aaaNormal);
+  const indeterminate = result.a11y.filter((p) => p.indeterminate);
+  const scored = result.a11y.filter((p) => !p.indeterminate);
+  const fail = scored.filter((p) => !p.aaNormal && !p.aaLarge);
+  const aaOnly = scored.filter((p) => p.aaNormal && !p.aaaNormal);
+  const aaa = scored.filter((p) => p.aaaNormal);
 
   return (
     <div className="flex flex-col gap-3">
@@ -41,7 +43,24 @@ export function AccessibilityTab({ result, onJumpToPalette }: Props) {
         <SummaryStat label="Fails AA" count={fail.length} tone="text-bad" />
       </div>
 
-      {result.a11y.map((pair, i) => (
+      {indeterminate.length > 0 && (
+        <section className="rounded-xl border border-dashed border-warn/40 bg-warn/10 p-3">
+          <p className="text-xs font-semibold text-ink">Indeterminate contrast</p>
+          <p className="mt-0.5 text-[10px] leading-relaxed text-ink-muted">
+            {indeterminate.length} pair{indeterminate.length === 1 ? '' : 's'} sit on image/gradient
+            backgrounds — contrast can't be verified automatically. Check manually.
+          </p>
+          {indeterminate.map((pair, i) => (
+            <article key={`ind-${pair.textHex}-${i}`} className="mt-2 overflow-hidden rounded-lg border border-line bg-white">
+              <div className="px-3 py-2 text-sm" style={{ color: pair.textHex }}>
+                <span className="block truncate font-medium">{pair.sample || 'Aa Bb Cc 123'}</span>
+                <span className="mt-0.5 block font-mono text-[10px] opacity-80">{pair.textHex}</span>
+              </div>
+            </article>
+          ))}
+        </section>
+      )}
+      {scored.map((pair, i) => (
         <article
           key={`${pair.textHex}-${pair.bgHex}-${i}`}
           className="overflow-hidden rounded-xl border border-line shadow-soft"

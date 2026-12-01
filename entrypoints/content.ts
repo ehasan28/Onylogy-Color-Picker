@@ -1,5 +1,4 @@
 import { extractPalette } from '../src/content/extractor';
-import { pickColor } from '../src/content/eyedropper';
 import {
   startInspector,
   stopInspector,
@@ -93,15 +92,6 @@ export default defineContentScript({
           const reply: RuntimeReply = { type: 'TOAST_ACK' };
           sendResponse(reply);
           return false;
-        }
-        if (msg.type === 'PICK_COLOR') {
-          // Legacy native-EyeDropper path. Kept for back-compat; the popup
-          // uses START_SAMPLER now.
-          pickColor().then((payload) => {
-            const reply: RuntimeReply = { type: 'PICK_COLOR_RESULT', payload };
-            sendResponse(reply);
-          });
-          return true;
         }
         if (msg.type === 'START_SAMPLER') {
           startSampler().catch((err) => {

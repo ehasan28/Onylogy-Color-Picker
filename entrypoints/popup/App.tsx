@@ -28,8 +28,10 @@ import {
 } from '../../src/shared/color/convert';
 import { copyText } from '../../src/shared/clipboard';
 import {
-  isInjectablePage,
+  getPageCapability,
+  getPageUnsupportedReason,
   sendToActiveTab,
+  type PageCapability,
   type ToastPayload,
 } from '../../src/shared/messaging';
 
@@ -63,11 +65,17 @@ export function App() {
   const [format, setFormatState] = useState<ColorFormat>('hex');
   const [palette, setPalette] = useState<PaletteEntry[]>([]);
   const [paletteResult, setPaletteResult] = useState<PaletteResult | null>(null);
-  const [supported, setSupported] = useState<boolean>(true);
+  const [capability, setCapability] = useState<PageCapability>('inject');
+  const [unsupportedReason, setUnsupportedReason] = useState<string | undefined>(undefined);
 
   useEffect(() => {
-    chrome.tabs.query({ active: true, currentWindow: true }).then(([t]) => {
-      setSupported(isInjectablePage(t?.url));
+    chrome.tabs.query({ active: true, currentWindow: true }).then(async ([t]) => {
+      const [cap, reason] = await Promise.all([
+        getPageCapability(t?.url),
+        getPageUnsupportedReason(t?.url),
+      ]);
+      setCapability(cap);
+      setUnsupportedReason(reason);
     });
     getLastPalette().then(setPalette);
     getPrefs().then((p) => setFormatState(p.defaultFormat));
@@ -153,12 +161,12 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [copyCurrent, runHeaderPick]);
 
-  if (!supported) {
+  if (capability === 'unsupported') {
     return (
       <div className="flex h-full min-h-[540px] flex-col">
         <Header onQuickPick={runHeaderPick} />
         <main className="flex-1 p-4">
-          <UnsupportedNotice />
+          <UnsupportedNotice reason={unsupportedReason} />
         </main>
       </div>
     );
@@ -277,7 +285,7 @@ function Header({ onQuickPick }: { onQuickPick(): void }) {
           >
             Ehasanul Haque
           </a>
-          {' · v0.1.0'}
+          {' · v' + manifestVersion()}
         </p>
       </div>
       <button
@@ -294,3 +302,11 @@ function Header({ onQuickPick }: { onQuickPick(): void }) {
 }
 
 export { pageToast };
+
+function manifestVersion(): string {
+  try {
+    return chrome.runtime.getManifest().version;
+  } catch {
+    return '0.1.1';
+  }
+}

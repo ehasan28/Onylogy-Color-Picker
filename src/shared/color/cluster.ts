@@ -32,22 +32,13 @@ export function clusterColors(
     let merged = false;
     for (const c of clusters) {
       if (oklchDeltaE(o, c.oklch) < deltaE) {
+        // Merge into the cluster for area, but KEEP the seed's exact color
+        // (highest-area, first-seen). Don't area-average near-duplicates,
+        // which would emit e.g. pure #ffffff as #fafbfc. The seed is the
+        // "exact top"; area/appearances reflect the merged cluster.
         const totalArea = c.area + sample.area;
-        c.rgba = {
-          r: Math.round(
-            (c.rgba.r * c.area + sample.rgba.r * sample.area) / totalArea,
-          ),
-          g: Math.round(
-            (c.rgba.g * c.area + sample.rgba.g * sample.area) / totalArea,
-          ),
-          b: Math.round(
-            (c.rgba.b * c.area + sample.rgba.b * sample.area) / totalArea,
-          ),
-          a: 1,
-        };
         c.area = totalArea;
         c.appearances += sample.appearances;
-        c.oklch = oklchValues(c.rgba);
         merged = true;
         break;
       }

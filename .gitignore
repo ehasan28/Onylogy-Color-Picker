@@ -7,12 +7,31 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Dependencies
 node_modules
+.pnp
+.pnp.js
+
+# WXT / build output
 .output
+.wxt
 stats.html
 stats-*.json
-.wxt
 web-ext.config.ts
+
+# Test and coverage output
+test-results/
+playwright-report/
+blob-report/
+coverage/
+
+# TypeScript build info
+*.tsbuildinfo
+
+# Local environment files (do not commit secrets)
+.env
+.env.*
+!.env.example
 
 # Editor directories and files
 .vscode/*

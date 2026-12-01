@@ -1,6 +1,7 @@
-import { parseColor, rgbaToHex } from '../shared/color/convert';
+import { parseColor, rgbaToHex, rgbaString } from '../shared/color/convert';
 import { isExtensionRoot, getComputedStyleSafe, elementSelector } from './dom-walk';
-import type { ElementColors } from '../shared/types';
+import { effectiveBackground } from './extractor';
+import type { ElementColors, RgbaColor } from '../shared/types';
 
 export type HoverCallback = (data: ElementColors) => void;
 export type EscapeCallback = () => void;
@@ -107,31 +108,51 @@ export function collectColors(el: Element): ElementColors {
   const bg = style ? parseColor(style.backgroundColor) : null;
   const text = style ? parseColor(style.color) : null;
 
-  const borderTop = style ? parseColor(style.borderTopColor) : null;
-  const borderRight = style ? parseColor(style.borderRightColor) : null;
-  const borderBottom = style ? parseColor(style.borderBottomColor) : null;
-  const borderLeft = style ? parseColor(style.borderLeftColor) : null;
-
   const shadowColor = extractShadowColor(style?.boxShadow);
   const gradient = extractGradient(style?.backgroundImage);
   const cssVariables = extractCssVariablesUsed(el);
+
+  // Effective rendered background: composite ancestors + flatten over page bg.
+  const eff = effectiveBackground(el).bg;
 
   return {
     selector: elementSelector(el),
     tag: el.tagName.toLowerCase(),
     rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
-    background: bg ? rgbaToHex(bg) : null,
-    backgroundEffective: bg && bg.a >= 0.999 ? rgbaToHex(bg) : null,
-    text: text ? rgbaToHex(text) : null,
-    borderTop: borderTop && borderTop.a > 0 ? rgbaToHex(borderTop) : null,
-    borderRight: borderRight && borderRight.a > 0 ? rgbaToHex(borderRight) : null,
-    borderBottom: borderBottom && borderBottom.a > 0 ? rgbaToHex(borderBottom) : null,
-    borderLeft: borderLeft && borderLeft.a > 0 ? rgbaToHex(borderLeft) : null,
+    // null when no own background / fully transparent; raw rgba if translucent.
+    background: formatColor(bg, /* hideTransparent */ true),
+    backgroundEffective: rgbaToHex(eff),
+    text: formatColor(text, true),
+    borderTop: renderedBorder(style, 'borderTop'),
+    borderRight: renderedBorder(style, 'borderRight'),
+    borderBottom: renderedBorder(style, 'borderBottom'),
+    borderLeft: renderedBorder(style, 'borderLeft'),
     boxShadow: shadowColor,
     gradient,
     opacity: style ? parseFloat(style.opacity || '1') : 1,
     cssVariables,
   };
+}
+
+/** null when transparent; raw rgba(...) for translucent; hex when opaque. */
+function formatColor(c: RgbaColor | null, hideTransparent: boolean): string | null {
+  if (!c) return null;
+  if (c.a === 0) return hideTransparent ? null : 'rgba(0, 0, 0, 0)';
+  if (c.a < 0.999) return rgbaString(c);
+  return rgbaToHex(c);
+}
+
+function renderedBorder(style: CSSStyleDeclaration | null, side: string): string | null {
+  if (!style) return null;
+  const s = style as unknown as Record<string, string>;
+  const borderStyle = s[`${side}Style`] ?? 'none';
+  const borderWidth = s[`${side}Width`] ?? '0';
+  const borderColor = s[`${side}Color`] ?? '';
+  if (borderStyle === 'none' || borderStyle === 'hidden') return null;
+  if (parseFloat(borderWidth || '0') <= 0) return null;
+  const color = parseColor(borderColor);
+  if (!color || color.a <= 0.05) return null;
+  return formatColor(color, true);
 }
 
 function extractShadowColor(boxShadow: string | undefined): string | null {
@@ -150,20 +171,42 @@ function extractGradient(backgroundImage: string | undefined): string | null {
 
 function extractCssVariablesUsed(el: Element): Record<string, string> {
   const out: Record<string, string> = {};
-  const sheets = document.styleSheets;
-  // shallow scan: read inline style for var(--x) usage
-  const inline = (el as HTMLElement).getAttribute('style') ?? '';
-  const matches = inline.match(/var\(--[a-zA-Z0-9_-]+\)/g);
-  if (matches) {
-    const style = getComputedStyleSafe(el);
-    if (style) {
-      for (const m of matches) {
-        const name = m.slice(4, -1);
-        const value = style.getPropertyValue(name);
-        if (value) out[name] = value.trim();
+  const style = getComputedStyleSafe(el);
+  const names = new Set<string>();
+
+  const collect = (text: string) => {
+    const re = /var\(\s*(--[a-zA-Z0-9_-]+)/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text)) !== null) names.add(m[1]);
+  };
+
+  // inline usage on this element
+  collect((el as HTMLElement).getAttribute('style') ?? '');
+
+  // stylesheet usage anywhere in document styles
+  try {
+    const sheets = Array.from(document.styleSheets);
+    for (const sheet of sheets) {
+      let rules: CSSRuleList;
+      try {
+        rules = sheet.cssRules;
+      } catch {
+        continue; // cross-origin stylesheet
+      }
+      for (const rule of Array.from(rules)) {
+        const cssText = rule.cssText ?? '';
+        collect(cssText);
       }
     }
+  } catch {
+    /* ignore */
   }
-  void sheets;
+
+  if (style) {
+    for (const name of names) {
+      const value = style.getPropertyValue(name);
+      if (value && value.trim()) out[name] = value.trim();
+    }
+  }
   return out;
 }

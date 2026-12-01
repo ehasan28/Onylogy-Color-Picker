@@ -4,6 +4,8 @@ import type { RgbaColor } from '../shared/types';
 export interface VisitOptions {
   minArea?: number;
   visibleOnly?: boolean;
+  /** Clip to viewport for "visible area %" parity. Default false. */
+  viewportClip?: boolean;
   signal?: AbortSignal;
 }
 
@@ -14,12 +16,15 @@ export async function walkVisibleElements(
 ): Promise<number> {
   const minArea = options.minArea ?? 64;
   const visibleOnly = options.visibleOnly ?? true;
+  const viewportClip = options.viewportClip ?? false;
   let count = 0;
 
-  const stack: Array<Element | ShadowRoot | Document> = [root];
-  while (stack.length) {
-    if (options.signal?.aborted) break;
-    const node = stack.pop()!;
+  // DFS that ALWAYS recurses into children, even when a parent is invisible
+  // or small. `display:none`/`opacity:0` parents can't have visible children,
+  // but `visibility:hidden` parents CAN (child `visibility:visible` renders),
+  // and a zero-area parent can contain absolutely-positioned visible children.
+  const visit = (node: Element | ShadowRoot | Document, inheritedHidden: boolean): void => {
+    if (options.signal?.aborted) return;
     const children =
       node instanceof Document || node instanceof ShadowRoot
         ? Array.from(node.children)
@@ -27,14 +32,51 @@ export async function walkVisibleElements(
     for (const child of children) {
       if (!(child instanceof Element)) continue;
       if (isExtensionRoot(child)) continue;
-      if (visibleOnly && !elementVisible(child, minArea)) continue;
-      onElement(child);
-      count++;
-      if (child.shadowRoot) stack.push(child.shadowRoot);
-      stack.push(child);
+
+      const style = getComputedStyleSafe(child);
+      const selfDisplayNone = style?.display === 'none';
+      const selfOpacityZero = parseFloat(style?.opacity || '1') === 0;
+      const selfVisibility = style?.visibility;
+      // visibility is inherited but re-settable by children.
+      const childInheritedHidden = inheritedHidden || selfDisplayNone || selfOpacityZero;
+
+      const rendered = !childInheritedHidden && selfVisibility !== 'hidden' && selfVisibility !== 'collapse';
+
+      if (rendered) {
+        const areaOk = rectAreaOk(child, minArea);
+        const viewportOk = !viewportClip || inViewport(child);
+        if (!visibleOnly || (areaOk && viewportOk)) {
+          onElement(child);
+          count++;
+        }
+      }
+
+      // Recurse regardless of this element's own visibility/area.
+      // `visibility` is NOT propagated manually: computed style already
+      // accounts for inheritance AND child `visibility:visible` resets.
+      // Only `display:none`/`opacity:0` truly can't have visible children.
+      if (child.shadowRoot) visit(child.shadowRoot, childInheritedHidden);
+      visit(child, childInheritedHidden);
     }
-  }
+  };
+
+  visit(root, false);
   return count;
+}
+
+function rectAreaOk(el: Element, minArea: number): boolean {
+  const rect = (el as HTMLElement).getBoundingClientRect?.();
+  if (!rect) return true; // don't drop; let area checks downstream decide
+  if (minArea <= 0) return rect.width * rect.height > 0;
+  return rect.width * rect.height >= minArea;
+}
+
+function inViewport(el: Element): boolean {
+  const rect = (el as HTMLElement).getBoundingClientRect?.();
+  if (!rect) return true;
+  const vw = window.innerWidth || document.documentElement.clientWidth;
+  const vh = window.innerHeight || document.documentElement.clientHeight;
+  return rect.bottom > 0 && rect.right > 0 && rect.top < vh && rect.left < vw;
 }
 
 export function isExtensionRoot(el: Element): boolean {

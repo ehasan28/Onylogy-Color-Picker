@@ -7,6 +7,7 @@ import type {
 } from '../../../src/shared/types';
 import { sendToActiveTab } from '../../../src/shared/messaging';
 import type { RuntimeReply } from '../../../src/shared/messaging';
+import { extractPaletteFromScreenshot } from '../../../src/shared/color/screenshot-palette';
 import { CopyButton } from '../components/CopyButton';
 import {
   hslString,
@@ -38,17 +39,22 @@ export function PaletteTab({
   const handleExtract = async () => {
     setExtracting(true);
     const reply = await sendToActiveTab({ type: 'EXTRACT_PALETTE' });
-    setExtracting(false);
     if (
       'type' in reply &&
       (reply.type === 'PAGE_UNSUPPORTED' || reply.type === 'NO_TAB')
     ) {
+      // Screenshot-only fallback: no content script needed (images, PDFs,
+      // local files, non-HTML renders). Uses captureVisibleTab + pixels.
+      const fallbackOk = await tryScreenshotPalette();
+      setExtracting(false);
+      if (fallbackOk) return;
       pageToast({
         message: 'This page does not allow palette extraction.',
         tone: 'error',
       });
       return;
     }
+    setExtracting(false);
     const typed = reply as RuntimeReply;
     if (typed.type === 'EXTRACT_PALETTE_RESULT') {
       if (typed.payload.ok) {
@@ -61,6 +67,20 @@ export function PaletteTab({
           tone: 'error',
         });
       }
+    }
+  };
+
+  const tryScreenshotPalette = async (): Promise<boolean> => {
+    try {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (!tab?.id) return false;
+      const result = await extractPaletteFromScreenshot(tab.id);
+      setPalette(result.entries);
+      setResult(result);
+      setLastPalette(result.entries);
+      return true;
+    } catch {
+      return false;
     }
   };
 
