@@ -6,7 +6,7 @@ export default defineConfig({
     name: 'Onylogy Color Picker',
     description:
       'Onylogy Color Picker by Ehasanul Haque — eyedropper, palette extraction, accessibility checks, and developer exports.',
-    version: '0.1.1',
+    version: '0.1.2',
     permissions: ['activeTab', 'scripting', 'storage'],
     action: {
       default_title: 'Onylogy Color Picker',

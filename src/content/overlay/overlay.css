@@ -74,6 +74,7 @@
   color: #0d1424;
   text-align: right;
   font-weight: 500;
+  white-space: nowrap;
 }
 .onylogy-copy {
   background: transparent;
